@@ -228,17 +228,29 @@ function SenaryoPaneli({
         </span>
       </div>
       <ol className="lab-steps">
-        {senaryo.adimlar.map((adimTanim, index) => (
-          <li
-            key={adimTanim.metin}
-            className={index < adim ? "done" : index === adim ? "current" : ""}
-          >
-            <span>{index < adim ? <Check size={15} /> : index + 1}</span>
-            <div>
-              <b>{adimTanim.metin}</b>
-            </div>
-          </li>
-        ))}
+        {senaryo.adimlar.map((adimTanim, index) => {
+          const beklenti = senaryo.beklenenOkumalar.find(
+            (okuma) => okuma.adim === index,
+          );
+          return (
+            <li
+              key={`${index}-${adimTanim.metin}`}
+              className={
+                index < adim ? "done" : index === adim ? "current" : ""
+              }
+            >
+              <span>{index < adim ? <Check size={15} /> : index + 1}</span>
+              <div>
+                <b>{adimTanim.metin}</b>
+                {beklenti && (
+                  <p style={{ margin: "4px 0 0", opacity: 0.75 }}>
+                    <small>{beklenti.metin}</small>
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ol>
       <div
         style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "0 0 4px" }}
