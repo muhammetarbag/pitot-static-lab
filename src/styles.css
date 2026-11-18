@@ -2738,3 +2738,357 @@
     }
   }
 }
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  #root {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@layer components {
+  .lab-shell {
+    min-height: 100vh;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .lab-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 28px;
+    border-bottom: 1px solid var(--line);
+    background: #0d1724;
+  }
+  .lab-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    color: #e9f3fb;
+  }
+  .lab-brand-mark {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    color: var(--cyan);
+    background: #163442;
+    border: 1px solid #2b6372;
+    border-radius: 8px;
+  }
+  .lab-brand-text {
+    display: block;
+    font: 600 21px/1.1 var(--display);
+    letter-spacing: 0.03em;
+    min-width: 0;
+  }
+  .lab-brand-text small {
+    display: block;
+    margin-top: 4px;
+    font: 8px/1.4 var(--mono);
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .lab-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .lab-clock {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    font: 12px var(--mono);
+    color: #d4e5f6;
+    white-space: nowrap;
+  }
+  .lab-clock small {
+    font-size: 9px;
+    color: var(--muted);
+  }
+  .lab-speed {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .lab-speed button {
+    min-height: 29px;
+    padding: 4px 9px;
+    font: 10px var(--mono);
+  }
+  .lab-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    gap: 18px;
+    align-items: start;
+    margin-top: 18px;
+    min-width: 0;
+  }
+  .lab-column {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+  .lab-section {
+    min-width: 0;
+  }
+  .controls-panel {
+    position: sticky;
+    top: 14px;
+    min-width: 0;
+  }
+  .control-group {
+    padding: 15px 0;
+    border-top: 1px solid var(--line-soft);
+  }
+  .control-group:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .control-group h4 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .profile-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 9px;
+  }
+  .profile-row button {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11px;
+  }
+  .control-group .range {
+    margin: 12px 0;
+  }
+  .control-group .range > span {
+    gap: 10px;
+    min-width: 0;
+  }
+  .control-group .range output {
+    color: var(--cyan);
+  }
+  .qnh-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .qnh-actions button {
+    min-width: 42px;
+    font: 11px var(--mono);
+  }
+  .qnh-actions button.active {
+    color: var(--cyan);
+  }
+  .control-warning {
+    margin-top: 9px;
+    font: 9px/1.7 var(--mono);
+    color: var(--amber);
+    overflow-wrap: anywhere;
+  }
+  .fault-count {
+    font: 9px var(--mono);
+    color: #8ea5ba;
+    letter-spacing: 0.03em;
+  }
+  .fault-count.active {
+    color: var(--red);
+  }
+  .fault-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fault-list .fault-button {
+    margin-bottom: 0;
+    align-items: flex-start;
+    gap: 9px;
+  }
+  .fault-button > span {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .fault-button small {
+    display: block;
+    margin-top: 4px;
+    font:
+      9px/1.6 "IBM Plex Sans",
+      sans-serif;
+    color: #8fa5bb;
+  }
+  .fault-button.active small {
+    color: #e6a8b3;
+  }
+  .fault-detail {
+    margin-top: 11px;
+    padding: 11px 12px;
+    border: 1px solid #6a3d4c;
+    border-radius: 4px;
+    background: #241b26;
+    font-size: 10px;
+    line-height: 1.75;
+    color: #d3a7b1;
+    overflow-wrap: anywhere;
+  }
+  .fault-detail p + p {
+    margin-top: 7px;
+  }
+  .fault-detail b {
+    color: #f3c0c9;
+  }
+  .speed-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .speed-row button {
+    min-width: 46px;
+    font: 10px var(--mono);
+  }
+  .speed-row.secondary {
+    margin-top: 10px;
+    justify-content: space-between;
+  }
+  .instruments-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 14px;
+    min-width: 0;
+  }
+  .gauge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 12px 8px;
+    background: #0d1826;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .gauge > svg {
+    display: block;
+    width: 100%;
+    max-width: 168px;
+    height: auto;
+  }
+  .gauge-label {
+    font: 8px var(--mono);
+    letter-spacing: 0.09em;
+    color: #8ea5ba;
+  }
+  .gauge-readout {
+    font: 15px var(--mono);
+    color: var(--cyan);
+  }
+  .gauge-real {
+    font: 9px var(--mono);
+    color: #8ba3bb;
+  }
+  .gauge-diff {
+    font: 9px var(--mono);
+    color: var(--amber);
+  }
+  .gauge-diff.zero {
+    color: #7f9aaf;
+  }
+  .adc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    min-width: 0;
+  }
+  .adc-cell {
+    padding: 10px 11px;
+    border: 1px solid var(--line-soft);
+    border-radius: 5px;
+    background: #0e1b2a;
+    min-width: 0;
+  }
+  .adc-cell small {
+    display: block;
+    font: 8px var(--mono);
+    letter-spacing: 0.06em;
+    color: #8ea5ba;
+  }
+  .adc-cell strong {
+    display: block;
+    margin-top: 5px;
+    font: 500 16px var(--mono);
+    color: #d9e7f4;
+    overflow-wrap: anywhere;
+  }
+}
+@layer responsive {
+  @media (max-width: 980px) {
+    .lab-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lab-column {
+      min-width: 0;
+    }
+    .controls-panel {
+      position: static;
+    }
+  }
+  @media (max-width: 760px) {
+    .lab-topbar {
+      padding: 10px 13px;
+      gap: 9px;
+    }
+    .lab-brand-text {
+      font-size: 18px;
+    }
+    .lab-topbar-right {
+      gap: 8px;
+    }
+    .lab-clock {
+      font-size: 10px;
+    }
+    .lab-layout {
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .profile-row button {
+      flex: 1 1 30%;
+    }
+  }
+  @media (max-width: 420px) {
+    .lab-topbar-right {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .lab-speed {
+      flex: 1 1 100%;
+    }
+    .lab-speed button {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .instruments-grid {
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .adc-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
