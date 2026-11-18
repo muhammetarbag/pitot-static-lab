@@ -456,7 +456,7 @@ function buildWhy(state: State, readings: Readings): ReadingWhy {
   const asi: string[] = [];
   if (pMode === "frozen") {
     asi.push(
-      "Pitot girişi ve drenajı tıkalı: hat basıncı arıza anındaki değerde dondu; IAS sabit kalır, tırmanışta artar, alçalmada azalır.",
+      "Pitot girişi ve drenajı tıkalı: hat basıncı arıza anındaki değerde dondu; IAS hız değişimine tepki vermez, tırmanışta artar, alçalmada azalır.",
     );
   } else if (pMode === "bleeding") {
     asi.push(
@@ -535,7 +535,7 @@ function buildWhy(state: State, readings: Readings): ReadingWhy {
     );
   } else if (sMode === "blocked") {
     adc.push(
-      "ADC statik hattı dondu: basınç irtifası ve dikey hız sabit; Mach ve TAS da sahte statik basınçla hesaplanıyor.",
+      "ADC statik hattı dondu: basınç irtifası dondu, dikey hız sıfıra indi; Mach ve TAS da sahte statik basınçla hesaplanıyor.",
     );
   } else if (sMode === "leak") {
     adc.push(

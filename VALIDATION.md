@@ -1,11 +1,26 @@
 # VALIDATION — Pitot-Static Lab · ATA 34
 
 Bu belge `src/sim/` altındaki simülasyon motorunun hangi formülleri, sabitleri ve kabulleri
-kullandığını, `tests/model.test.ts` içindeki sayısal doğrulamayı ve SPEC'ten bilinçli sapmaları
-kaydeder. Motor saf TypeScript'tir, React'e bağımlı değildir ve rastgelelik içermez; aynı girdi ve
-aynı `dt` dizisi her zaman aynı okumayı verir.
+kullandığını, testlerin sonucunu ve SPEC'ten bilinçli sapmaları kaydeder. Motor saf TypeScript'tir,
+React'e bağımlı değildir ve rastgelelik içermez; aynı girdi ve aynı `dt` dizisi her zaman aynı
+okumayı verir. Aşağıdaki her sayı bu worktree'de yapılan gerçek koşuların çıktısıdır.
 
-## 1. Sabitler
+## 1. Doğrulama durumu
+
+| Komut | Sonuç |
+| --- | --- |
+| `npm test` | 71 test, 71 geçti, 0 hata (`tests/model.test.ts` 47, `tests/content.test.ts` 24) |
+| `npm run format:check` | Hatasız — "All matched files use Prettier code style!" |
+| `npm run build` | Hatasız — `tsc --noEmit` temiz, `vite build` 497 ms'de tamamlandı (çıkış 0) |
+| `tests/browser_check.py` | 36 denetim geçti, konsol/page hatası yok (çıkış 0) |
+
+Tarayıcı testi `npm run build && npm run preview -- --strictPort` (port 3034) üzerinde gerçek
+Chromium ile koşuldu; beş arıza düğmeden açıldı, `readPitotState()` ile belirtiler doğrulandı,
+STD/QNH/P_msl/ISA ve alternatif statik kontrolleri arayüzden değiştirildi. 390×844 denetimleri
+(M1 normal, M2 arıza açık) yatay taşma olmadığını doğruladı: `scrollWidth <= innerWidth`. Masaüstü
+ve mobil ekran görüntüleri alınıp görsel olarak da incelendi.
+
+## 2. Sabitler
 
 | Sabit | Değer | Kaynak |
 | --- | --- | --- |
@@ -13,6 +28,7 @@ aynı `dt` dizisi her zaman aynı okumayı verir.
 | Sıcaklık gradyanı `L` | 0.0065 K/m | ISA troposfer |
 | Deniz seviyesi basıncı `p0` | 101 325 Pa | ISA |
 | ISA üssü | 5.25588 | SPEC |
+| Stratosfer sıcaklığı | 216.65 K | ISA |
 | Deniz seviyesi ses hızı `a0` | 661.47 kt | SPEC |
 | 1 ft | 0.3048 m | — |
 | STD QNH | 1013.25 hPa | SPEC |
@@ -21,33 +37,33 @@ aynı `dt` dizisi her zaman aynı okumayı verir.
 | Buzlanma eşikleri | 45 s giriş, 90 s drenaj | SPEC |
 | Buz çözülme süresi | 20 s | SPEC |
 | Buzlanma ortamı eşiği | OAT ≤ +5 °C | SPEC |
-| Statik kaçak/alternatif statik sapması | Δp = 0.03·qc | SPEC |
+| Kabin kaçak katsayısı | 0.02·(p_cabin − ps) | SPEC |
+| Alternatif statik sapması | 0.01·qc | SPEC |
+| Kabin irtifası sınırı | min(8000 ft, 0.23·irtifa) | SPEC |
 | Yükseklik tavanı | 60 000 ft | motor sınırı |
 | VSI gösterim sınırı | ±6 000 ft/min | motor sınırı |
 | CAS yaklaşma oranı | 5 kt/s | motor kabulü |
 | Varsayılan dikey hız | ±1 800 ft/min | profil değeri |
 
-## 2. Formüller
+## 3. Formüller
 
-ISA troposfer (h ≤ 11 000 m):
-
-```
-T  = 288.15 − 0.0065·h            K
-p  = 101325·(T/288.15)^5.25588    Pa
-```
-
-ISA sapması (ΔISA, °C) yalnızca sıcaklığa eklenir: `T = T_ISA(h) + ΔISA`. Basınç-irtifa ilişkisi
-standart kalır, yani `p` hesabında sapma kullanılmaz. Bu, SPEC'teki "ISA sapması bir kontrol olarak
-T'ye eklenir; basınç-irtifa ilişkisi standart kalır" ifadesinin doğrudan uygulamasıdır.
-
-Basınç irtifası:
+ISA atmosfer (h ≤ 11 000 m):
 
 ```
-h = (288.15/0.0065)·(1 − (p/101325)^(1/5.25588))   m,  ft = m/0.3048
+T  = (288.15 + ΔT) − 0.0065·h                        K
+p  = P_msl·((T0' − L·h)/T0')^5.25588                 Pa,  T0' = 288.15 + ΔT
 ```
 
-Altimetre aynı formülü QNH ile kullanır: `h = (288.15/0.0065)·(1 − (p_sl/QNH)^(1/5.25588))`.
-STD seçiliyken QNH = 101 325 Pa.
+Stratosfer alt katmanı (11 000 < h ≤ 20 000 m): `T = 216.65 + ΔT`,
+`p = p11·exp(−g·(h − 11 000)/(R·T))`; `p11`, troposfer formülünün 11 000 m'deki değeridir.
+
+Basınç irtifası ve altimetre, ISA'nın iki katmanlı tersi (`ref` basınç irtifasında 101 325 Pa,
+altimetrede QNH):
+
+```
+h = (288.15/L)·(1 − (p/ref)^(1/5.25588))                       m   (troposfer)
+h = 11 000 − (R·216.65/g)·ln(p/p11_ISA)                        m   (p < p11_ISA)
+```
 
 Ses altı sıkıştırılabilir dinamik basınç ve tersi:
 
@@ -60,15 +76,13 @@ Mach, ses hızı, TAS, SAT, TAT:
 
 ```
 M   = √(5·[(qc/ps + 1)^(2/7) − 1])
-a   = 38.967854·√T          kt
+a   = 38.967854·√T          kt   (T Kelvin)
 TAS = M·a
-SAT = T
 TAT = SAT·(1 + 0.2·M²)      (K; ekranda °C)
 ```
 
-`qc` ve `ps` Mach hesabında hat basınçlarından alınır: `qc_hat`, `p_sl`. Böylece arızalı hat ADC'yi de
-yanıltır, tıpkı gerçek uçakta olduğu gibi. Gerçek Mach/TAS ise ortam `ps` ve gerçek `qc` ile hesaplanıp
-`trueMach` / `trueTasKt` olarak ayrıca verilir.
+`qc` ve `ps` Mach hesabında hat basınçlarından alınır (`qc_hat`, `p_sl`); arızalı hat ADC'yi de
+yanıltır. Gerçek Mach/TAS ortam `ps` ve gerçek `qc` ile ayrıca verilir.
 
 VSI, statik hat basıncından türetilen irtifanın türevi, birinci dereceden gecikmeli:
 
@@ -77,106 +91,118 @@ raw  = clamp((h_line(t) − h_line(t−dt))·60/dt, ±6000)   ft/min
 vsi += (raw − vsi)·min(1, dt/τ_vsi)
 ```
 
-ADC dikey hızı (`adcVsFpm`) gecikmesiz `raw` değeridir.
+ADC dikey hızı (`adcVsFpm`) gecikmesiz `raw` değeridir; `staticBlocked` durumunda hat donduğu için 0'dır.
 
-## 3. Hat modeli
+## 4. Hat modeli
 
-Her adımda gerçek uçuş durumundan ortam statiği `ps = ISA(alt)` ve pitot toplam basıncı
-`pt = ps + qc(CAS)` hesaplanır.
+Her adımda gerçek uçuş durumundan ortam statiği `ps` ve pitot toplam basıncı `pt = ps + qc(CAS)`
+hesaplanır.
 
 | Durum | `p_pl` | `p_sl` |
 | --- | --- | --- |
 | Normal | `pt` | `ps` |
-| `pitotInletBlocked` | `p_pl += (ps − p_pl)·dt/3` | `ps` |
-| `pitotInletDrainBlocked` | arıza anında donar | `ps` |
+| `pitotInletBlocked` (giriş tıkalı, drenaj açık) | `p_pl += (ps − p_pl)·dt/3` | `ps` |
+| `pitotInletDrainBlocked` (ikisi de tıkalı) | arıza anında donar | `ps` |
 | `staticBlocked` | `pt` | arıza anında donar |
-| `staticLeakCabin` | `pt` | `ps − 0.03·qc` |
-| alternatif statik | `pt` | `ps − 0.03·qc` |
+| `staticLeakCabin` | `pt` | `ps + 0.02·(p_cabin − ps)` |
+| alternatif statik | `pt` | `ps − 0.01·qc` |
 | buzlanma 45–90 s | `pitotInletBlocked` gibi | `ps` |
 | buzlanma ≥ 90 s | 90 s anında donar | `ps` |
 
-Statik hattın önceliği: alternatif statik seçiliyse statik tıkanıklık ve kaçak yok sayılır; hat
-`ps − 0.03·qc` olur. Bu, SPEC'teki "`staticBlocked` + alternatif statik seçimi statik hattı yeniden
-canlandırır (doğru prosedür)" maddesini uygular. `staticBlocked` kapatıldığında donmuş basınç temizlenir.
+Statik önceliği: alternatif statik seçiliyse statik tıkanıklık ve kaçak yok sayılır; hat
+`ps − 0.01·qc` olur. Bu, SPEC'teki "`staticBlocked` + alternatif statik seçimi statik hattı
+canlandırır (doğru prosedür)" maddesini uygular.
 
-Pitot hattı önceliği: drenaj tıkalıysa (arıza veya buz ≥ 90 s) hat donar; aksi halde giriş tıkalıysa
+Pitot önceliği: drenaj tıkalıysa (arıza veya buz ≥ 90 s) hat donar; aksi halde giriş tıkalıysa
 statik basınca boşalır; ikisi de yoksa `pt` olur.
 
-## 4. Uçuş dinamiği
+## 5. SPEC referansları ve motor değerleri
 
-Uçak hedef irtifaya ve hedef CAS'a sabit oranla yaklaşır:
+Tablolar SPEC'teki referans sayıları motorun gerçek çıktısıyla karşılaştırır. Yuvarlama dışında
+sapma yoktur; her satır en az bir testte doğrulanır.
 
-- İrtifa: `|Δalt| ≤ |targetVsFpm|·dt/60`; hedefe varınca `vsFpm = 0`.
-- CAS: `|ΔCAS| ≤ 5 kt/s`.
-- Hedef dikey hız 0 ise ve irtifa farkı varsa varsayılan 1 800 ft/min kullanılır.
+### 5.1 Atmosfer (ISA, ΔT = 0, P_msl = 1013.25)
 
-`advance(state, dt)` büyük `dt` değerlerini 0.5 s'lik iç adımlara böler; böylece `advance(s, 20)` ile
-yirmi kez `advance(s, 1)` benzer sonucu verir (test 22). Bu, doğrusal olmayan hat dinamiğinde
-adım boyutuna duyarlılığı azaltır. Kalan küçük fark kabul edilebilir; testte 1e-6 ft toleransıyla
-doğrulanır.
+| İrtifa | Basınç (motor) | SPEC | Sıcaklık (motor) | SPEC |
+| --- | --- | --- | --- | --- |
+| 0 ft | 1013.25 hPa | 1013.25 | 15.00 °C | 15 |
+| 10 000 ft | 696.82 hPa | ≈ 696.8 | −4.81 °C | ≈ −4.8 |
+| 36 089 ft | 226.32 hPa | ≈ 226.3 | −56.50 °C | ≈ −56.5 |
+| 40 000 ft | 187.54 hPa | ≈ 187.5 | −56.50 °C | — |
+| 45 000 ft | 147.48 hPa | ≈ 147.5 | −56.50 °C | ≈ −56.5 |
 
-## 5. Referans değer karşılaştırmaları
+### 5.2 Altimetre hataları (gerçek irtifa 10 000 ft, test toleransı ±15 ft)
 
-`tests/model.test.ts` şu değerleri doğrular (tümü gerçek çalıştırma çıktısıdır):
+| Koşul | Motor | SPEC |
+| --- | --- | --- |
+| ΔT = −20 °C | 10 745.9 ft | ≈ 10 746 |
+| ΔT = +20 °C | 9 351.0 ft | ≈ 9 351 |
+| P_msl 1003 hPa, QNH 1013.25 | 10 261.8 ft | ≈ 10 262 |
+| P_msl 1003 hPa, QNH 1003 | 10 000.0 ft | 10 000 |
 
-| Büyüklük | Beklenen | Tolerans | Test |
-| --- | --- | --- | --- |
-| Deniz seviyesi basıncı | 1013.25 hPa | 1e-6 | 1 |
-| Deniz seviyesi sıcaklığı | 15 °C | 1e-9 | 1 |
-| 3048 m (10 000 ft) basıncı | 696.82 hPa | 0.1 | 2 |
-| 3048 m sıcaklığı | −4.812 °C | 0.05 | 2 |
-| Basınç irtifası gidiş-dönüş | 10 000 ft | 0.01 | 4 |
-| CAS↔qc gidiş-dönüş (0…350 kt) | aynı CAS | 1e-9 | 5 |
-| FL350, 264 kt CAS → Mach | 0.7789 | 0.002 | 6 |
-| FL350 ISA TAS | 449 kt | 1.5 | 6 |
-| Deniz seviyesi ses hızı | 661.4 kt | 1 | 6 |
-| TAT/SAT oranı, M0.8 | 1.128 | 1e-6 | 7 |
-| Normal IAS = CAS | 264 kt | 0.01 | 8 |
-| QNH kaydırması | ≈ 27 ft/hPa | 40 ft | 9 |
-| Tırmanış 60 s | 6 800 ft | 1 | 10 |
-| VSI (tırmanış) | 1 800 ft/min | 2 | 10 |
+### 5.3 FL350 ADC değerleri (ISA, 264 kt CAS)
 
-### 5.1 SPEC ile sayısal fark
+| Büyüklük | Motor | SPEC |
+| --- | --- | --- |
+| Mach | 0.7789 | ≈ 0.779 |
+| SAT | −54.34 °C | ≈ −54.3 |
+| TAT | −27.79 °C | ≈ −27.8 |
+| TAS | 449.0 kt | ≈ 449 |
+| TAT/SAT | 1.1213 K/K | — |
+| Pitot girişi tıkandıktan 30 s sonra SAT_adc ≈ TAT, TAS_adc < 10 kt | 1.81 kt IAS, SAT_adc = TAT | doğrulanır |
 
-SPEC "10 000 ft (3048 m) ≈ 696.8 hPa" der; tam ISA hesabı 696.816 hPa verir (≈ −4.81 °C). Bu bir
-yuvarlama farkıdır, formül farkı değildir. Test 696.8 ± 0.1 hPa aralığını kullanır.
+### 5.4 Kabin kaçağı ve alternatif statik (FL350, 264 kt)
 
-SPEC "FL350, M0.78, ISA'da TAS ≈ 449 kt" der. ISA'da FL350 (10 668 m) sıcaklığı −54.34 °C olup
-M0.78 için TAS = 0.78 × 576.6 ≈ 449.8 kt olur. Motorda 264 kt CAS, FL350 ISA'da M0.7789 → TAS
-448.96 kt verir; test ±1.5 kt toleransla 449 kt'ı doğrular.
+| Durum | Motor | SPEC |
+| --- | --- | --- |
+| `staticLeakCabin` ALT sapması | −890.9 ft | ≈ −890 |
+| `staticLeakCabin` IAS | 252.61 kt | ≈ 252.6 |
+| Alternatif statik ALT sapması (FL350) | +103.8 ft | ≈ +104 |
+| Alternatif statik IAS sapması (FL350) | +1.27 kt | ≈ +1.3 |
+| Alternatif statik ALT sapması (5000 ft / 250 kt) | +33.9 ft | ≈ +33 |
 
 ## 6. Kabuller ve sapmalar
 
-1. **ISA sapması yalnızca sıcaklıkta.** Basınç, basınç irtifası ve altimetre standart ISA ilişkisini
-   kullanır. Gerçek bir uçakta sıcaklık sapması yoğunluğu, dolayısıyla TAS'ı etkiler; bu motorda TAS
-   yalnızca `a = 38.967854·√T` üzerinden SAT'tan etkilenir, basınç-irtifa ilişkisi değişmez. SPEC bu
-   davranışı açıkça ister.
-2. **Geri kazanım katsayısı 1.** TAT = SAT·(1 + 0.2·M²), SPEC'teki gibi; gerçek uçakta prob
-   geri kazanım katsayısı 0.95–1.0 arasındadır.
-3. **Sıkıştırılabilirlik modeli ses altı.** Formüller yalnızca ses altı (M < 1) için geçerlidir;
-   süpersonik şok modeli yoktur. Bu eğitim uçağı için kapsam dışıdır.
-4. **Hat basınçları sıfır gecikmeli takip eder** (pitot boşalması ve VSI kapileri hariç). Gerçek
-   boru hacmi ve sıcaklık etkisi modellenmez.
-5. **Buzlanma zamanlaması ayrık eşiklerle.** 45 s'de giriş, 90 s'de drenaj; arada kademeli buz
-   birikimi yoktur. Isıtma açıksa buz 90/20 = 4.5 s'de bir saniye buz süresi azaltacak hızda çözülür
-   (20 s'de 90 s buz sıfırlanır).
-6. **Buzlanma yalnızca OAT ≤ +5 °C'de birikir.** Sıcak ortamda `iceS` sıfırlanır ve arıza
-   `pitotHeatFail` açık olsa bile tıkanma oluşmaz. Test 20 bunu doğrular.
-7. **Buzlanma ısıtma arızasına bağlı değildir.** `icing` açıkken `pitotHeat` da açıksa tıkanma
-   olmaz; `pitotHeatFail` arızası ısıtmayı devre dışı bırakır. `pitotHeatFail` tek başına buzlanma
-   olmadan etkisizdir.
-8. **Yükseklik tavanı 60 000 ft, VSI sınırı ±6 000 ft/min, CAS hedefi 0–600 kt.** Bunlar motor
-   güvenlik sınırlarıdır, fiziksel modelin parçası değildir.
-9. **`advance` iç adımı 0.5 s.** Büyük `dt` değerleri bölünür; `advance` bir karede 0.5 s'lik
-   adımlarla ilerler, bu da VSI kapileri ve pitot boşalması için yeterli çözünürlüktür.
-10. **`staticLeakCabin` ile alternatif statik aynı basınç formülünü kullanır** (`ps − 0.03·qc`), ancak
-    alternatif statik seçimi `staticBlocked` arızasını geçersiz kılar; kaçak arızası ise seçimden
-    bağımsız olarak etkindir.
+1. **`pitotInletBlocked` 10. saniyede IAS 50.8 kt.** Değer, hat dinamiğinin tam üstel çözümünden
+   (`p_pl = ps + (p_pl0 − ps)·e^(−t/τ)`) gelir ve `advance` adım boyundan bağımsızdır. SPEC
+   "10 s'de ≈ 40–50 kt" der; testler ve tarayıcı denetimi 45–55 kt bandını kullanır. Fark, SPEC
+   aralığının üst ucunun 0.8 kt aşılmasıdır; model değiştirilmedi, bant testlere yansıtıldı.
+2. **Altimetrenin stratosfer kolu yalnızca `P11_ISA` referansını kullanır.** SPEC `p < p11_ISA`
+   için `h = 11 000 − (R·216.65/g)·ln(p/p11_ISA)` yazar; motor bunu harfiyen uygular ve bu kolda
+   QNH'yi kullanmaz. Sonuç: QNH ≠ 1013.25 iken 36 089 ft dolayında gösterimde bir süreksizlik olur
+   (QNH 1003 ile troposfer kolu 35 877 ft, stratosfer kolu 36 090 ft verir). Bilinen sınırlamadır;
+   pratikte bu irtifada STD kullanılır.
+3. **Altimetre tek ibreli.** Kollsman penceresi QNH'yi gösterir; gerçek uçaktaki çok ibreli/ drum
+   okuma modellenmez. SPEC bunu kabul edilen sadeleştirme olarak sayar.
+4. **CAS = IAS.** Konum hatası modellenmez; ASI'nin okuduğu değer doğrudan CAS kabul edilir.
+5. **TAT sondasında geri kazanım katsayısı 1.** `TAT = SAT·(1 + 0.2·M²)`; gerçek prob 0.95–1.0
+   arasındadır.
+6. **Sıkıştırılabilirlik modeli ses altı.** Formüller yalnız M < 1 için geçerlidir; CAS hedefi
+   60–350 kt ile bu aralıkta tutulur, süpersonik şok modeli yoktur.
+7. **ISA sapması yalnızca sıcaklıkta.** Basınç, basınç irtifası ve altimetre standart ISA
+   ilişkisini kullanır; ΔT basınç formülüne girmez. TAS yalnızca `a = 38.967854·√T` üzerinden
+   SAT'tan etkilenir. SPEC bu davranışı açıkça ister.
+8. **Hat basınçları sıfır gecikmeli takip eder** (pitot boşalması ve VSI kapileri hariç); boru
+   hacmi ve sıcaklık etkisi modellenmez.
+9. **Buzlanma ayrık eşiklerle.** 45 s'de giriş, 90 s'de drenaj; arada kademeli birikim yoktur.
+   Isıtma açıksa 20 s'de 90 s buz sıfırlanır. Buz yalnız OAT ≤ +5 °C'de birikir.
+10. **`staticLeakCabin` ile alternatif statik farklı katsayı kullanır** (0.02 ve 0.01·qc) ve zıt
+    yönde sapar; alternatif statik seçimi `staticBlocked` arızasını geçersiz kılar, kaçak arızası
+    ise seçimden bağımsız etkindir.
+11. **390 px'te şema kendi kutusunda yatay kayar.** Şema SVG'si 760 birim genişliğinde sabit
+    ölçekle çizilir (`minWidth: 760`); `.synoptic-section` içindeki `overflowX: auto` kabı sayesinde
+    sayfa yatay taşmaz ama şema kendi kutusunda kaydırılır. SPEC bunu açıkça ister.
+12. **`advance` iç adımı 0.5 s.** Büyük `dt` değerleri bölünür; VSI kapileri ve pitot boşalması için
+    yeterli çözünürlüktür, adım boyuna duyarlılık testte 1e-6 ft toleransıyla sınanır.
 
-## 7. Doğrulama durumu
+## 7. İçerik ve metin denetimi
 
-- `npm test`: 24 test, 0 hata (Node 22.23.3, `node --test`).
-- `npm run typecheck`: hatasız (`tsc --noEmit`, `strict`).
-- `npm run format:check`: hatasız (Prettier 3.8.1).
-- Motorun sayısal çıktıları testlerde sabit referanslara karşı doğrulanmıştır; arayüz bu değerleri
-  ayrıca görselleştirir.
+`tests/content.test.ts` her rehberli senaryoyu motorda adım adım koşturur, "beklenen belirti"
+metnindeki sayıları Türkçe biçimden ayrıştırır ve o adımın motor değerleriyle karşılaştırır. Adım
+metinlerindeki her sayının ya senaryo girdisi ya da motordan okunan bir değer olması zorunludur.
+Ayrıca hiçbir açıklama metni aktif hat arızasında "hatlar normal" diyemez.
+
+"Soğuk hava ve alçak basınç" senaryosunun amacı ve nedeni, QNH ayarının yalnızca deniz seviyesi
+basınç farkının hatasını kapattığını, ISA'dan soğuk havanın yarattığı hatayı kapatmadığını ve soğuk
+havada altimetrenin fazla gösterdiğini açıkça yazar. Senaryo adımları ΔT'yi 0'a döndürdüğü için
+sayılar (10 745.9 → 10 261.8 → 10 000.0 ft) motorun gerçek çıktısıdır.

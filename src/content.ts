@@ -118,7 +118,7 @@ export const KONU_BOLUMLERI: KonuBolumu[] = [
       "qc = p0·[(1 + 0,2·(CAS/a0)²)^3,5 − 1], p0 = 101325 Pa, a0 = 661,47 kt",
       "IAS = a0·√(5·[(qc_hat/p0 + 1)^(2/7) − 1])",
       "M = √(5·[(qc/ps + 1)^(2/7) − 1])",
-      "TAS = M·a, a = 38,967854·√SAT",
+      "TAS = M·a, a = 38,967854·√SAT (SAT Kelvin)",
     ],
   },
   {
@@ -705,7 +705,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
     id: "sicak-hava-altimetre",
     baslik: "Soğuk hava ve alçak basınç: altimetre hatası",
     profil: "tirmanis",
-    amac: "10 000 ft'te uçarken ISA sapmasının ve gerçek deniz seviyesi basıncının altimetreyi nasıl yanılttığını, QNH ayarının hatayı nasıl kapattığını gör.",
+    amac: "10 000 ft'te uçarken ISA sapmasının ve gerçek deniz seviyesi basıncının altimetreyi nasıl yanılttığını gör. QNH yalnızca deniz seviyesi basınç farkının hatasını kapatır; ISA'dan soğuk havanın yarattığı hatayı kapatmaz, soğuk havada altimetre fazla gösterir.",
     adimlar: [
       {
         metin: "Tırmanışı 10 000 ft'te durdur ve düz uçuşa geç.",
@@ -765,7 +765,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
       },
     ],
     neden: (r) =>
-      `Altimetre statik basınçtan ISA referansıyla irtifa çözer; hava ISA'dan soğuk ya da gerçek deniz seviyesi basıncı 1013,25 hPa'nın altındaysa aynı irtifada basınç düşer ve altimetre fazla gösterir. Soğuk havada ${trSayi(r[1].altFt, 1)} ft, alçak basınçta ${trSayi(r[2].altFt, 1)} ft okuyan gösterge, QNH 1003 hPa'ya ayarlanınca gerçek irtifayı, ${trSayi(r[3].altFt, 1)} ft, gösterir. Tehlikeli olan yön şudur: altimetre fazla gösterirken uçak gerçekte daha alçaktadır.`,
+      `Altimetre statik basınçtan ISA referansıyla irtifa çözer; hava ISA'dan soğuk ya da gerçek deniz seviyesi basıncı 1013,25 hPa'nın altındaysa aynı irtifada basınç düşer ve altimetre fazla gösterir. İki hatanın kaynağı farklıdır: QNH yalnızca deniz seviyesi basınç farkının hatasını kapatır, ISA'dan soğuk havanın yarattığı hatayı kapatmaz. Soğuk havada gösterge ${trSayi(r[1].altFt, 1)} ft okur; ΔT sıfıra dönüp P_msl 1003 hPa olunca ${trSayi(r[2].altFt, 1)} ft'e iner ve QNH 1003 hPa bunu gerçek irtifaya, ${trSayi(r[3].altFt, 1)} ft'e getirir. Soğuk hava sürseydi QNH 1003 ayarı bile göstergeyi ${trSayi(r[1].altFt - r[3].altFt)} ft fazla bırakırdı: soğuk havada altimetre fazla gösterir ve tehlikeli olan yön budur, uçak gerçekte daha alçaktır.`,
     tamamlandiMi: (state, readings) =>
       !state.controls.std &&
       state.controls.qnhHpa === 1003 &&

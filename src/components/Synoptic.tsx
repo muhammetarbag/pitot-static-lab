@@ -610,7 +610,7 @@ export function Synoptic({
               leakActive ? "5 4" : "2 5",
             )}
           />
-          <text x={315} y={396} style={ink(10, leakActive ? C.amber : C.muted)}>
+          <text x={322} y={392} style={ink(10, leakActive ? C.amber : C.muted)}>
             {leakActive ? "kaçak" : "sızdırmaz"}
           </text>
 
@@ -779,11 +779,11 @@ export function Synoptic({
             </>
           )}
 
-          <text x={24} y={568} style={ink(10.5, "#59738c")}>
+          <text x={24} y={568} style={ink(10.5, C.muted)}>
             Değerler hPa · ASI ve ADC pitot + statik, ALT ve VSI yalnız statik
             hat okur.
           </text>
-          <text x={24} y={583} style={ink(10.5, "#59738c")}>
+          <text x={24} y={583} style={ink(10.5, C.muted)}>
             TAT sondası ADC'ye gerçek sıcaklığı verir; ADC SAT ve TAS'ı kendi
             Mach'ından türetir.
           </text>
