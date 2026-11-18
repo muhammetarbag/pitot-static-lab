@@ -134,7 +134,7 @@ function Gauge({
         <span
           style={{
             fontFamily: MONO,
-            fontSize: 8,
+            fontSize: 9,
             color: C.muted,
             letterSpacing: "0.06em",
           }}
@@ -203,7 +203,7 @@ function Gauge({
                   x={labelPos.x}
                   y={labelPos.y + 3}
                   textAnchor="middle"
-                  style={{ fill: "#8fa5bb", fontFamily: MONO, fontSize: 8.5 }}
+                  style={{ fill: "#8fa5bb", fontFamily: MONO, fontSize: 9.5 }}
                 >
                   {tick}
                 </text>
@@ -356,10 +356,14 @@ export function Instruments({
     },
     {
       label: "SAT",
-      adc: `${readings.satC.toFixed(1)} °C`,
-      truth: `${readings.oatC.toFixed(1)} °C`,
+      adc: `${readings.satAdcC.toFixed(1)} °C`,
+      truth: `${readings.trueSatC.toFixed(1)} °C`,
     },
-    { label: "TAT", adc: `${readings.tatC.toFixed(1)} °C`, truth: "—" },
+    {
+      label: "TAT",
+      adc: `${readings.tatC.toFixed(1)} °C`,
+      truth: `${readings.tatC.toFixed(1)} °C`,
+    },
   ];
 
   return (
@@ -463,6 +467,11 @@ export function Instruments({
               value={`${signed(altErr, 0)} ft`}
               tone={deltaTone(altErr, 50)}
             />
+            <Delta
+              prefix="P_msl:"
+              value={`${state.controls.pMslHpa.toFixed(2)} hPa`}
+              tone={C.muted}
+            />
             <Why text={readings.why.alt} />
           </>
         }
@@ -545,7 +554,7 @@ export function Instruments({
               gap: "4px 10px",
               padding: "6px 0",
               fontFamily: MONO,
-              fontSize: 7,
+              fontSize: 9,
               color: "#6f88a3",
               letterSpacing: "0.1em",
               borderBottom: `1px solid ${C.lineSoft}`,
@@ -583,6 +592,20 @@ export function Instruments({
             </div>
           ))}
         </div>
+
+        <p
+          style={{
+            marginTop: 8,
+            fontFamily: MONO,
+            fontSize: 8.5,
+            lineHeight: 1.6,
+            color: "#7c93ab",
+          }}
+        >
+          TAT sondadan gelir (gerçek); ADC, SAT'ı TAT/(1+0,2·M²) ile kendi
+          Mach'ından, TAS'ı da o SAT ile türetir. Pitot arızasında Mach yanlış
+          olduğu için SAT ve TAS kayar, TAT doğru kalır.
+        </p>
 
         <Why text={readings.why.adc} />
       </section>
