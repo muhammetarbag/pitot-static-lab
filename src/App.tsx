@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { advance, act, createState, solve } from "./sim/engine.ts";
 import { FAULTS, PROFILE_BY_ID } from "./sim/catalog.ts";
 import type { Action, Readings, State } from "./sim/types.ts";
-import { Controls, type SimSpeed } from "./components/Controls.tsx";
+import {
+  Controls,
+  FaultButtons,
+  type SimSpeed,
+} from "./components/Controls.tsx";
 import { Synoptic } from "./components/Synoptic.tsx";
 import { Instruments } from "./components/Instruments.tsx";
 import { Learning } from "./components/Learning.tsx";
@@ -140,32 +144,47 @@ export default function App() {
         </div>
 
         <div className="lab-layout">
-          <div className="lab-column lab-main-column">
-            <section className="lab-section" aria-label="Göstergeler">
-              <Instruments
-                state={state}
-                readings={readings}
-                onAction={handleAction}
-              />
-            </section>
-            <section className="lab-section" aria-label="Sistem şeması">
-              <Synoptic
-                state={state}
-                readings={readings}
-                onAction={handleAction}
-              />
-            </section>
-            <section className="lab-section" aria-label="Öğretim ve senaryolar">
-              <Learning
-                state={state}
-                readings={readings}
-                onAction={handleAction}
-                onAdvance={handleAdvance}
-              />
-            </section>
-          </div>
-
-          <aside className="lab-column lab-side-column" aria-label="Kontroller">
+          <section
+            className="lab-section instruments-section"
+            aria-label="Göstergeler"
+          >
+            <Instruments
+              state={state}
+              readings={readings}
+              onAction={handleAction}
+            />
+          </section>
+          <section
+            className="lab-section fault-section"
+            aria-label="Arıza enjeksiyonu"
+          >
+            <FaultButtons state={state} onAction={handleAction} />
+          </section>
+          <section
+            className="lab-section synoptic-section"
+            aria-label="Sistem şeması"
+          >
+            <Synoptic
+              state={state}
+              readings={readings}
+              onAction={handleAction}
+            />
+          </section>
+          <section
+            className="lab-section learning-section"
+            aria-label="Öğretim ve senaryolar"
+          >
+            <Learning
+              state={state}
+              readings={readings}
+              onAction={handleAction}
+              onAdvance={handleAdvance}
+            />
+          </section>
+          <aside
+            className="lab-section controls-section"
+            aria-label="Kontroller"
+          >
             <Controls
               state={state}
               readings={readings}
