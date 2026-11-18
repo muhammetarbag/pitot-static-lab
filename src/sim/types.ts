@@ -44,6 +44,8 @@ export interface Controls {
   qnhHpa: number;
   /** STD seçili (QNH = 1013.25 hPa). */
   std: boolean;
+  /** Gerçek deniz seviyesi basıncı ("hava durumu"), hPa. Varsayılan 1013.25. */
+  pMslHpa: number;
   pitotHeat: boolean;
   altStatic: boolean;
   icing: boolean;
@@ -98,8 +100,14 @@ export interface Readings {
   adcTasKt: number;
   adcPressAltFt: number;
   adcVsFpm: number;
+  /** Gerçek SAT, °C (v1 uyumu için `satC` adı korunmuştur). */
   satC: number;
+  /** ADC'nin TAT sondası ve kendi Mach'ından türettiği SAT, °C. */
+  satAdcC: number;
+  /** Sondanın ölçtüğü gerçek TAT, °C. */
   tatC: number;
+  /** Gerçek SAT, °C (satC ile aynı). */
+  trueSatC: number;
   /** Gerçek uçuş değerleri. */
   trueAltFt: number;
   trueCasKt: number;
@@ -108,6 +116,10 @@ export interface Readings {
   trueTasKt: number;
   /** Ortam sıcaklığı (SAT), °C. */
   oatC: number;
+  /** Kabin irtifası, ft: min(8000, 0.23·irtifa). */
+  cabinAltFt: number;
+  /** Kabin basıncı (kabin irtifasındaki ortam basıncı), Pa. */
+  pCabinPa: number;
   /** Hat basınçları, Pa. */
   pPlPa: number;
   pSlPa: number;
@@ -117,7 +129,12 @@ export interface Readings {
   qcPa: number;
   /** Hatlardan okunan dinamik basınç, Pa (p_pl − p_sl, negatifse 0). */
   qcHatPa: number;
+  /** Pitot hattı normal değil (giriş ya da drenaj tıkalı). */
   pitotBlocked: boolean;
+  /** Pitot girişi tıkalı, drenaj açık. */
+  pitotInletBlocked: boolean;
+  /** Pitot girişi ve drenajı birlikte tıkalı (hat dondu). */
+  pitotDrainBlocked: boolean;
   staticBlocked: boolean;
   altStaticActive: boolean;
   icingActive: boolean;
