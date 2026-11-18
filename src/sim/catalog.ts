@@ -14,16 +14,16 @@ export const FAULTS: FaultMeta[] = [
   },
   {
     id: "pitotInletDrainBlocked",
-    ad: "Pitot drenaj deliği tıkalı",
-    title: "Pitot drain blocked",
+    ad: "Pitot girişi ve drenajı tıkalı",
+    title: "Pitot inlet and drain blocked",
     aciklama:
-      "Giriş ve drenaj birlikte tıkanır; pitot hattındaki basınç arıza anındaki değerde donar.",
+      "Pitot girişi ve drenaj deliği birlikte tıkanır; pitot hattındaki basınç arıza anındaki değerde donar. Yalnız drenajın tıkanması (giriş açık) ASI'yi bozmaz.",
     description:
-      "Inlet and drain are both blocked; the pitot line pressure freezes at the value it had when the fault occurred.",
+      "The pitot inlet and drain are both blocked; the pitot line pressure freezes at the value it had when the fault occurred. A blocked drain alone (inlet open) does not affect the ASI.",
     belirti:
-      "ASI altimetre gibi davranır: tırmanışta IAS artar, alçalmada azalır.",
+      "ASI altimetre gibi davranır: tırmanışta IAS artar, alçalmada azalır; altimetre ve VSI doğru kalır.",
     symptom:
-      "The ASI behaves like an altimeter: IAS rises in a climb and falls in a descent.",
+      "The ASI behaves like an altimeter: IAS rises in a climb and falls in a descent; altimeter and VSI stay correct.",
   },
   {
     id: "staticBlocked",
@@ -43,22 +43,22 @@ export const FAULTS: FaultMeta[] = [
     ad: "Statik hat kaçağı (kabin)",
     title: "Static leak to cabin",
     aciklama:
-      "Statik hatta kabin basıncı sızar; hat basıncı ps − 0.03·qc olur. Alternatif statik seçimi de aynı davranışı verir.",
+      "Statik hatta kabin basıncı sızar; hat basıncı ps + 0.02·(p_cabin − ps) olur. FL350'de kabin irtifası 8000 ft olduğu için hat basıncı yükselir ve göstergeler düşük okur.",
     description:
-      "Cabin pressure leaks into the static line, making line pressure ps − 0.03·qc. Selecting alternate static gives the same behaviour.",
+      "Cabin pressure leaks into the static line, making line pressure ps + 0.02·(p_cabin − ps). At FL350 the 8,000 ft cabin raises line pressure, so the instruments read low.",
     belirti:
-      "Altimetre ve IAS bir miktar yüksek okur; seçim anında VSI kısa bir tırmanış gösterir.",
+      "Altimetre ve IAS düşük okur (FL350/264 kt'ta ALT ≈ −890 ft, IAS ≈ 252.6 kt); sızıntı anında VSI kısa bir alçalma gösterir.",
     symptom:
-      "Altimeter and IAS read somewhat high; VSI shows a brief climb at the moment of selection.",
+      "Altimeter and IAS read low (about −890 ft and 252.6 kt at FL350/264 kt); VSI shows a brief descent at the moment of the leak.",
   },
   {
     id: "pitotHeatFail",
     ad: "Pitot ısıtma arızası",
     title: "Pitot heat failure",
     aciklama:
-      "Pitot ısıtma devre dışıdır. Buzlanma ortamında (OAT ≤ +5 °C) 45 s sonra giriş tıkanır, 90 s sonra drenaj da donar.",
+      "Pitot ısıtma devre dışıdır. Buzlanma ortamında (OAT ≤ +5 °C) 45 s sonra giriş tıkanır, 90 s sonra drenaj da donar. Buz kendiliğinden kaybolmaz; ısıtma çalışınca 20 s'de, ısıtma yokken OAT > 0 °C ise 60 s'de çözülür.",
     description:
-      "Pitot heat is inoperative. In icing conditions (OAT ≤ +5 °C) the inlet blocks after 45 s and the drain freezes after 90 s.",
+      "Pitot heat is inoperative. In icing conditions (OAT ≤ +5 °C) the inlet blocks after 45 s and the drain freezes at 90 s. Ice does not disappear on its own; heating clears it in 20 s, and with OAT > 0 °C it melts in 60 s without heat.",
     belirti:
       "Önce IAS sıfıra gider, sonra drenaj donunca ASI altimetre gibi davranmaya başlar.",
     symptom:

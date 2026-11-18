@@ -17,9 +17,18 @@ export const T0_K = 288.15;
 export const LAPSE_K_PER_M = 0.0065;
 export const P0_PA = 101325;
 export const ISA_EXP = 5.25588;
+export const G_ACCEL = 9.80665;
+export const R_AIR = 287.053;
+/** Tropopoz irtifası, m (36 089 ft). */
+export const TROPOPAUSE_M = 11000;
+/** Stratosfer alt katmanı sıcaklığı, K. */
+export const STRAT_TEMP_K = 216.65;
+/** 11 km'deki ISA basıncı, Pa. */
+export const P11_PA = P0_PA * Math.pow(STRAT_TEMP_K / T0_K, ISA_EXP);
 export const A0_KT = 661.47;
 export const FT_M = 0.3048;
 export const STD_QNH_HPA = 1013.25;
+export const DEFAULT_P_MSL_HPA = 1013.25;
 /** Pitot hattı boşalma zaman sabiti, s. */
 export const TAU_PITOT_S = 3;
 /** VSI kapiler gecikme zaman sabiti, s. */
@@ -28,30 +37,68 @@ export const TAU_VSI_S = 6;
 export const ICE_INLET_S = 45;
 export const ICE_DRAIN_S = 90;
 export const ICE_THAW_S = 20;
+/** Isıtma yokken OAT > 0 °C'de buzun tamamen çözülme süresi, s. */
+export const ICE_MELT_NO_HEAT_S = 60;
 /** Buzlanma ortamı sıcaklık eşiği, °C. */
 export const ICING_MAX_OAT_C = 5;
-/** Statik kaçak / alternatif statik sapması: Δp = 0.03·qc. */
-export const STATIC_ERR_FACTOR = 0.03;
-/** Gösterim sınırları. */
+/** Statik hatta kabin kaçağı: p_sl = ps + 0.02·(p_cabin − ps). */
+export const STATIC_LEAK_FACTOR = 0.02;
+/** Alternatif statik konum hatası: p_sl = ps − 0.01·qc. */
+export const ALT_STATIC_ERR_FACTOR = 0.01;
+/** Kabin irtifası: min(8000 ft, 0.23·irtifa). */
+export const CABIN_ALT_MAX_FT = 8000;
+export const CABIN_ALT_RATE = 0.23;
+/** Hedef aralıkları. */
+export const MAX_ALT_FT = 45000;
+export const MIN_CAS_KT = 60;
+export const MAX_CAS_KT = 350;
+export const MAX_VS_FPM = 6000;
+export const MAX_ISA_DEV_C = 40;
+/** Gösterim sınırı. */
 export const VSI_LIMIT_FPM = 6000;
 export const CAS_APPROACH_KT_S = 5;
 export const DEFAULT_VS_FPM = 1800;
-export const MAX_ALT_FT = 60000;
 
+/** Troposfer ve 11–20 km stratosferini kapsayan sıcaklık. */
 export function isaTemperatureK(altM: number, isaDevC = 0): number {
-  return T0_K - LAPSE_K_PER_M * altM + isaDevC;
+  if (altM <= TROPOPAUSE_M) return T0_K + isaDevC - LAPSE_K_PER_M * altM;
+  return STRAT_TEMP_K + isaDevC;
 }
 
-/** ISA basıncı: sıcaklık sapması basınç-irtifa ilişkisini değiştirmez. */
-export function isaPressurePa(altM: number): number {
-  const t = T0_K - LAPSE_K_PER_M * altM;
-  return P0_PA * Math.pow(t / T0_K, ISA_EXP);
+/**
+ * Gerçek basınç: `pMslPa` deniz seviyesi basıncı, `isaDevC` sıcaklık sapması.
+ * Sapma, deniz seviyesi sıcaklığını ve dolayısıyla troposferdeki basıncı değiştirir.
+ */
+export function isaPressurePa(
+  altM: number,
+  isaDevC = 0,
+  pMslPa = P0_PA,
+): number {
+  const t0 = T0_K + isaDevC;
+  if (altM <= TROPOPAUSE_M) {
+    const t = t0 - LAPSE_K_PER_M * altM;
+    return pMslPa * Math.pow(t / t0, ISA_EXP);
+  }
+  const t11 = t0 - LAPSE_K_PER_M * TROPOPAUSE_M;
+  const p11 = pMslPa * Math.pow(t11 / t0, ISA_EXP);
+  const t = STRAT_TEMP_K + isaDevC;
+  return p11 * Math.exp((-G_ACCEL * (altM - TROPOPAUSE_M)) / (R_AIR * t));
 }
 
-export function pressureAltitudeFt(pPa: number, qnhPa = P0_PA): number {
+/** ISA'nın iki katmanlı tersi: basınç irtifası (STD) veya altimetre (QNH). */
+export function pressureAltitudeFt(pPa: number, refPa = P0_PA): number {
   const p = Math.max(pPa, 1);
-  const hM = (T0_K / LAPSE_K_PER_M) * (1 - Math.pow(p / qnhPa, 1 / ISA_EXP));
+  const hM =
+    p >= P11_PA
+      ? (T0_K / LAPSE_K_PER_M) * (1 - Math.pow(p / refPa, 1 / ISA_EXP))
+      : TROPOPAUSE_M -
+        ((R_AIR * STRAT_TEMP_K) / G_ACCEL) * Math.log(p / P11_PA);
   return hM / FT_M;
+}
+
+/** Kabin irtifası, ft: min(8000, 0.23·irtifa). */
+export function cabinAltitudeFt(trueAltFt: number): number {
+  return Math.min(CABIN_ALT_MAX_FT, CABIN_ALT_RATE * Math.max(trueAltFt, 0));
 }
 
 /** qc = p0·[(1 + 0.2·(CAS/a0)²)^3.5 − 1] */
@@ -86,7 +133,7 @@ function clamp(value: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, value));
 }
 
-function clampFaults(): Record<FaultId, boolean> {
+function emptyFaults(): Record<FaultId, boolean> {
   return {
     pitotInletBlocked: false,
     pitotInletDrainBlocked: false,
@@ -100,6 +147,7 @@ function defaultControls(): Controls {
   return {
     qnhHpa: STD_QNH_HPA,
     std: true,
+    pMslHpa: DEFAULT_P_MSL_HPA,
     pitotHeat: true,
     altStatic: false,
     icing: false,
@@ -122,15 +170,15 @@ export function createState(profile?: ProfileId | FlightProfile): State {
     targetCasKt: p.targetCasKt,
     targetVsFpm: p.targetVsFpm,
   };
-  const ps = isaPressurePa(flight.altM);
-  const qc = qcFromCasKt(flight.casKt);
+  const controls = defaultControls();
+  const env = environment(flight, controls);
   const system: SystemState = {
     timeS: 0,
-    pitotPa: ps + qc,
-    staticPa: ps,
+    pitotPa: env.pt,
+    staticPa: env.ps,
     vsiFpm: flight.vsFpm,
     adcVsFpm: flight.vsFpm,
-    lastVsiAltFt: pressureAltitudeFt(ps),
+    lastVsiAltFt: pressureAltitudeFt(env.ps),
     iceS: 0,
     pitotFrozenPa: null,
     staticFrozenPa: null,
@@ -138,8 +186,8 @@ export function createState(profile?: ProfileId | FlightProfile): State {
   return {
     profileId: p.id,
     flight,
-    controls: defaultControls(),
-    faults: clampFaults(),
+    controls,
+    faults: emptyFaults(),
     system,
   };
 }
@@ -162,19 +210,26 @@ interface Env {
   qc: number;
   satK: number;
   oatC: number;
+  cabinAltFt: number;
+  pCabin: number;
 }
 
-function environment(flight: FlightState): Env {
-  const ps = isaPressurePa(flight.altM);
+function environment(flight: FlightState, controls: Controls): Env {
+  const altFt = flight.altM / FT_M;
+  const pMslPa = controls.pMslHpa * 100;
+  const ps = isaPressurePa(flight.altM, flight.isaDevC, pMslPa);
   const qc = qcFromCasKt(flight.casKt);
   const satK = isaTemperatureK(flight.altM, flight.isaDevC);
+  const cabAlt = cabinAltitudeFt(altFt);
   return {
-    altFt: flight.altM / FT_M,
+    altFt,
     ps,
     pt: ps + qc,
     qc,
     satK,
     oatC: satK - 273.15,
+    cabinAltFt: cabAlt,
+    pCabin: isaPressurePa(cabAlt * FT_M, flight.isaDevC, pMslPa),
   };
 }
 
@@ -190,17 +245,25 @@ function icingEffective(state: State, env: Env): boolean {
   return state.controls.icing && env.oatC <= ICING_MAX_OAT_C;
 }
 
-function inletBlocked(state: State): boolean {
-  return (
-    state.faults.pitotInletBlocked ||
-    (state.system.iceS >= ICE_INLET_S && state.system.iceS < ICE_DRAIN_S)
-  );
+type PitotMode = "frozen" | "bleeding" | "normal";
+
+function pitotMode(state: State): PitotMode {
+  if (state.faults.pitotInletDrainBlocked || state.system.iceS >= ICE_DRAIN_S) {
+    return "frozen";
+  }
+  if (state.faults.pitotInletBlocked || state.system.iceS >= ICE_INLET_S) {
+    return "bleeding";
+  }
+  return "normal";
 }
 
-function drainBlocked(state: State): boolean {
-  return (
-    state.faults.pitotInletDrainBlocked || state.system.iceS >= ICE_DRAIN_S
-  );
+type StaticMode = "alternate" | "blocked" | "leak" | "normal";
+
+function staticMode(state: State): StaticMode {
+  if (state.controls.altStatic) return "alternate";
+  if (state.faults.staticBlocked) return "blocked";
+  if (state.faults.staticLeakCabin) return "leak";
+  return "normal";
 }
 
 /**
@@ -222,7 +285,7 @@ export function advance(state: State, dt: number): State {
 
 function stepState(state: State, step: number): State {
   const next = cloneState(state);
-  const { flight, system } = next;
+  const { flight, controls, system } = next;
 
   system.timeS += step;
 
@@ -246,55 +309,56 @@ function stepState(state: State, step: number): State {
     flight.casKt += Math.sign(deltaCas) * stepKt;
   }
 
-  const env = environment(flight);
+  const env = environment(flight, controls);
 
-  // Buzlanma birikimi / çözülmesi.
-  if (icingEffective(next, env)) {
-    if (!heatWorks(next)) {
-      system.iceS = Math.min(ICE_DRAIN_S, system.iceS + step);
-    } else if (system.iceS > 0) {
+  // Buzlanma: birikim yalnızca buzlanma ortamı ve OAT ≤ +5 °C iken olur.
+  // Buz kendiliğinden kaybolmaz; ısıtma 20 s'de, ısıtma yokken OAT > 0 °C 60 s'de çözer.
+  if (heatWorks(next)) {
+    if (system.iceS > 0) {
       system.iceS = Math.max(
         0,
         system.iceS - (ICE_DRAIN_S / ICE_THAW_S) * step,
       );
     }
-  } else {
-    system.iceS = 0;
+  } else if (icingEffective(next, env)) {
+    system.iceS = Math.min(ICE_DRAIN_S, system.iceS + step);
+  } else if (env.oatC > 0 && system.iceS > 0) {
+    system.iceS = Math.max(
+      0,
+      system.iceS - (ICE_DRAIN_S / ICE_MELT_NO_HEAT_S) * step,
+    );
   }
 
   // Pitot hattı.
-  const drain = drainBlocked(next);
-  const inlet = inletBlocked(next);
-  if (drain) {
+  const pMode = pitotMode(next);
+  if (pMode === "frozen") {
     if (system.pitotFrozenPa === null) {
       system.pitotFrozenPa = system.pitotPa;
     }
     system.pitotPa = system.pitotFrozenPa;
   } else {
     system.pitotFrozenPa = null;
-    if (inlet) {
-      system.pitotPa +=
-        (env.ps - system.pitotPa) * Math.min(1, step / TAU_PITOT_S);
-    } else {
-      system.pitotPa = env.pt;
-    }
+    system.pitotPa =
+      pMode === "bleeding"
+        ? env.ps + (system.pitotPa - env.ps) * Math.exp(-step / TAU_PITOT_S)
+        : env.pt;
   }
 
-  // Statik hat.
-  const altStatic = next.controls.altStatic;
-  if (altStatic) {
-    system.staticFrozenPa = null;
-    system.staticPa = env.ps - STATIC_ERR_FACTOR * env.qc;
-  } else if (next.faults.staticBlocked) {
+  // Statik hat. Tıkalı portun basıncı, alternatif statik seçiliyken korunur.
+  const sMode = staticMode(next);
+  if (sMode === "alternate") {
+    system.staticPa = env.ps - ALT_STATIC_ERR_FACTOR * env.qc;
+  } else if (sMode === "blocked") {
     if (system.staticFrozenPa === null) {
       system.staticFrozenPa = system.staticPa;
     }
     system.staticPa = system.staticFrozenPa;
   } else {
     system.staticFrozenPa = null;
-    system.staticPa = next.faults.staticLeakCabin
-      ? env.ps - STATIC_ERR_FACTOR * env.qc
-      : env.ps;
+    system.staticPa =
+      sMode === "leak"
+        ? env.ps + STATIC_LEAK_FACTOR * (env.pCabin - env.ps)
+        : env.ps;
   }
   system.staticPa = Math.max(system.staticPa, 1);
   system.pitotPa = Math.max(system.pitotPa, 1);
@@ -330,7 +394,14 @@ export function act(state: State, action: Action): State {
     }
     case "controls": {
       const next = cloneState(state);
-      next.controls = { ...next.controls, ...action.patch };
+      const patch = { ...action.patch };
+      if (patch.qnhHpa !== undefined) {
+        patch.qnhHpa = clamp(patch.qnhHpa, 850, 1085);
+      }
+      if (patch.pMslHpa !== undefined) {
+        patch.pMslHpa = clamp(patch.pMslHpa, 850, 1085);
+      }
+      next.controls = { ...next.controls, ...patch };
       return next;
     }
     case "target": {
@@ -339,13 +410,17 @@ export function act(state: State, action: Action): State {
         next.flight.targetAltFt = clamp(action.altFt, 0, MAX_ALT_FT);
       }
       if (action.casKt !== undefined) {
-        next.flight.targetCasKt = clamp(action.casKt, 0, 600);
+        next.flight.targetCasKt = clamp(action.casKt, MIN_CAS_KT, MAX_CAS_KT);
       }
       if (action.vsFpm !== undefined) {
-        next.flight.targetVsFpm = clamp(action.vsFpm, -6000, 6000);
+        next.flight.targetVsFpm = clamp(action.vsFpm, -MAX_VS_FPM, MAX_VS_FPM);
       }
       if (action.isaDevC !== undefined) {
-        next.flight.isaDevC = clamp(action.isaDevC, -40, 40);
+        next.flight.isaDevC = clamp(
+          action.isaDevC,
+          -MAX_ISA_DEV_C,
+          MAX_ISA_DEV_C,
+        );
       }
       return next;
     }
@@ -362,50 +437,86 @@ function fmt(value: number, digits = 0): string {
   return value.toFixed(digits);
 }
 
+function signed(value: number, digits = 0): string {
+  const text = value.toFixed(digits);
+  return value >= 0 ? `+${text}` : text;
+}
+
 function buildWhy(state: State, readings: Readings): ReadingWhy {
-  const { faults, controls, system } = state;
-  const icing = system.iceS >= ICE_INLET_S;
+  const { controls, faults, system } = state;
+  const pMode = pitotMode(state);
+  const sMode = staticMode(state);
+  const heat = heatWorks(state);
+  const asiErr = readings.iasKt - readings.trueCasKt;
+  const altErr = readings.altFt - readings.trueAltFt;
+  const qnhLabel = controls.std
+    ? "STD (1013.25 hPa)"
+    : `QNH ${fmt(controls.qnhHpa, 2)} hPa`;
+
   const asi: string[] = [];
-  if (faults.pitotInletDrainBlocked || system.iceS >= ICE_DRAIN_S) {
+  if (pMode === "frozen") {
     asi.push(
-      "Pitot girişi ve drenaj tıkalı: hat basıncı dondu, IAS sabit kalır.",
+      "Pitot girişi ve drenajı tıkalı: hat basıncı arıza anındaki değerde dondu; IAS sabit kalır, tırmanışta artar, alçalmada azalır.",
     );
-  } else if (faults.pitotInletBlocked || inletBlocked(state)) {
+  } else if (pMode === "bleeding") {
     asi.push(
-      "Pitot girişi tıkalı, drenaj açık: hat statik basınca boşalıyor, IAS sıfıra yaklaşıyor.",
+      `Pitot girişi tıkalı, drenaj açık: hat basıncı statik basınca boşalıyor (τ = ${TAU_PITOT_S} s), IAS sıfıra yaklaşıyor.`,
+    );
+  } else if (sMode === "blocked") {
+    asi.push(
+      `Statik hat dondu; IAS sahte bir dinamik basınçla okunuyor: tırmanışta düşük, alçalmada yüksek (gerçek CAS ${fmt(readings.trueCasKt)} kt).`,
+    );
+  } else if (sMode === "leak") {
+    asi.push(
+      `Kabin kaçağı statik hat basıncını yükselttiği için IAS ${fmt(-asiErr, 1)} kt düşük okunuyor.`,
+    );
+  } else if (sMode === "alternate") {
+    asi.push(
+      `Alternatif statik portlar ps − 0.01·qc verdiği için IAS ${signed(asiErr, 1)} kt sapıyor.`,
+    );
+  } else if (!heat) {
+    asi.push(
+      "Pitot ısıtma çalışmıyor; hatlar buzlanmaya karşı korumasız, hız okuması henüz etkilenmedi.",
     );
   } else {
-    asi.push("Pitot ve statik hatlar normal: IAS ≈ CAS.");
-  }
-  if (faults.staticBlocked && !controls.altStatic) {
     asi.push(
-      "Statik hat donduğu için IAS sahte dinamik basınçla okunuyor (tırmanışta düşük, alçalmada yüksek).",
+      `Pitot ve statik hatlar normal: IAS ≈ CAS (${fmt(readings.trueCasKt)} kt).`,
     );
   }
 
   const alt: string[] = [];
-  if (faults.staticBlocked && !controls.altStatic) {
-    alt.push("Statik port tıkalı: hat basıncı dondu, altimetre sabit.");
-  } else if (controls.altStatic) {
+  if (sMode === "blocked") {
     alt.push(
-      "Alternatif statik seçili: hat basıncı ps − 0.03·qc, altimetre biraz yüksek okur.",
+      `Statik port tıkalı, hat basıncı dondu: altimetre ${fmt(readings.altFt)} ft'te sabit kalıyor.`,
     );
-  } else if (faults.staticLeakCabin) {
+  } else if (sMode === "leak") {
     alt.push(
-      "Statik hatta kabin kaçağı: hat basıncı ps − 0.03·qc, altimetre biraz yüksek okur.",
+      `Statik hatta kabin kaçağı: hat basıncı ps + 0.02·(p_cabin − ps); altimetre ${signed(altErr)} ft (${fmt(readings.altFt)} ft) okuyor.`,
+    );
+  } else if (sMode === "alternate") {
+    alt.push(
+      `Alternatif statik seçili: dış portlar ps − 0.01·qc okur, altimetre ${signed(altErr)} ft sapıyor (küçük konum hatası).`,
+    );
+  } else if (!heat || pMode !== "normal") {
+    alt.push(
+      `${qnhLabel} ile statik hat basıncından hesaplanıyor; pitot tarafındaki arıza altimetreyi etkilemiyor (gerçek ${fmt(readings.trueAltFt)} ft).`,
     );
   } else {
     alt.push(
-      `${controls.std ? "STD (1013.25 hPa)" : `QNH ${fmt(controls.qnhHpa, 2)} hPa`} ile statik hat basıncından hesaplanıyor.`,
+      `${qnhLabel} ile statik hat basıncından hesaplanıyor; gerçek irtifa ${fmt(readings.trueAltFt)} ft.`,
     );
   }
 
   const vsi: string[] = [];
-  if (faults.staticBlocked && !controls.altStatic) {
-    vsi.push("Statik hat dondu: VSI sıfıra iner.");
-  } else if (controls.altStatic || faults.staticLeakCabin) {
+  if (sMode === "blocked") {
+    vsi.push("Statik hat dondu: basınç değişmediği için VSI sıfıra iner.");
+  } else if (sMode === "leak") {
     vsi.push(
-      "Statik hattaki basamak nedeniyle seçim anında kısa bir tırmanış görülür, sonra gerçek dikey hıza döner.",
+      "Kaçak anındaki basınç basamağı VSI'da kısa bir alçalma gösterir, sonra gerçek dikey hıza döner.",
+    );
+  } else if (sMode === "alternate") {
+    vsi.push(
+      "Alternatif statik seçimi basınç basamağı yaptığı için VSI kısa bir tırmanış gösterir, sonra gerçek değere döner.",
     );
   } else {
     vsi.push(
@@ -414,14 +525,41 @@ function buildWhy(state: State, readings: Readings): ReadingWhy {
   }
 
   const adc: string[] = [];
-  if (icing) {
-    adc.push("Buzlanma nedeniyle pitot hattı bozuk, ADC hızları yanıltıcı.");
-  }
-  if (faults.staticBlocked && !controls.altStatic) {
-    adc.push("ADC statik hattı dondu: basınç irtifası ve dikey hız sabit.");
+  if (pMode === "frozen") {
+    adc.push(
+      "Pitot hattı dondu: ADC'nin CAS, Mach, TAS ve SAT değerleri yanlış; TAT sondası gerçek TAT'ı ölçmeye devam ediyor.",
+    );
+  } else if (pMode === "bleeding") {
+    adc.push(
+      "Pitot hattı statik basınca boşalıyor: ADC'nin CAS'ı sıfıra, SAT_adc TAT'a yaklaşıyor; TAT doğru kalıyor.",
+    );
+  } else if (sMode === "blocked") {
+    adc.push(
+      "ADC statik hattı dondu: basınç irtifası ve dikey hız sabit; Mach ve TAS da sahte statik basınçla hesaplanıyor.",
+    );
+  } else if (sMode === "leak") {
+    adc.push(
+      "Statik hattaki kabin basıncı ADC'nin basınç irtifasını ve Mach'ını kaydırıyor; sıcaklık TAT sondasından geliyor.",
+    );
+  } else if (sMode === "alternate") {
+    adc.push(
+      "Alternatif statik ADC'ye küçük bir konum hatası veriyor; sıcaklık TAT sondasından geliyor.",
+    );
+  } else if (!heat) {
+    adc.push(
+      "Pitot ısıtma arızalı; biriken buz ADC hızlarını henüz etkilemiyor.",
+    );
   } else {
     adc.push(
-      `ADC hat basınçlarından: CAS, Mach, TAS, SAT ve TAT gecikmesiz hesaplanır.`,
+      "ADC basıncı hatlardan, sıcaklığı TAT sondasından alıyor: SAT_adc = TAT/(1 + 0.2·M_adc²), TAS_adc = M_adc·a(SAT_adc).",
+    );
+  }
+  if (system.iceS > 0 && !heat) {
+    adc.push(`Buz birikimi ${fmt(system.iceS)} s.`);
+  }
+  if (faults.staticLeakCabin && sMode !== "leak") {
+    adc.push(
+      "Kabin kaçağı statik hattı şu an etkilemiyor (alternatif statik seçili).",
     );
   }
 
@@ -435,22 +573,24 @@ function buildWhy(state: State, readings: Readings): ReadingWhy {
 
 export function solve(state: State): Readings {
   const { flight, controls, system, faults } = state;
-  const env = environment(flight);
+  const env = environment(flight, controls);
   const pPl = system.pitotPa;
   const pSl = system.staticPa;
   const qcHat = Math.max(0, pPl - pSl);
   const iasKt = casKtFromQc(qcHat);
   const adcCasKt = iasKt;
   const adcMach = machFromQcPs(qcHat, pSl);
-  const satK = env.satK;
-  const aKt = speedOfSoundKt(satK);
-  const adcTasKt = adcMach * aKt;
-  const tatK = tatFromMachK(satK, adcMach);
+
+  // TAT sondası gerçek TAT'ı ölçer; ADC sıcaklığını buradan ve kendi Mach'ından türetir.
+  const trueMach = machFromQcPs(env.qc, env.ps);
+  const tatK = tatFromMachK(env.satK, trueMach);
+  const satAdcK = tatK / (1 + 0.2 * adcMach * adcMach);
+  const adcTasKt = adcMach * speedOfSoundKt(satAdcK);
+  const trueTasKt = trueMach * speedOfSoundKt(env.satK);
+
   const altFt = pressureAltitudeFt(pSl, qnhPa(controls));
   const adcPressAltFt = pressureAltitudeFt(pSl);
-
-  const trueMach = machFromQcPs(env.qc, env.ps);
-  const trueTasKt = trueMach * aKt;
+  const pMode = pitotMode(state);
 
   const readings: Readings = {
     timeS: system.timeS,
@@ -462,24 +602,34 @@ export function solve(state: State): Readings {
     adcTasKt,
     adcPressAltFt,
     adcVsFpm: system.adcVsFpm,
-    satC: satK - 273.15,
+    /** Gerçek SAT (°C); v1 uyumu için adı korunmuştur. */
+    satC: env.satK - 273.15,
+    /** ADC'nin TAT sondasından türettiği SAT (°C). */
+    satAdcC: satAdcK - 273.15,
+    /** Sondanın ölçtüğü gerçek TAT (°C). */
     tatC: tatK - 273.15,
+    trueSatC: env.satK - 273.15,
     trueAltFt: env.altFt,
     trueCasKt: flight.casKt,
     trueVsFpm: flight.vsFpm,
     trueMach,
     trueTasKt,
+    /** Ortam sıcaklığı (SAT), °C. */
     oatC: env.oatC,
+    cabinAltFt: env.cabinAltFt,
+    pCabinPa: env.pCabin,
     pPlPa: pPl,
     pSlPa: pSl,
     psPa: env.ps,
     ptPa: env.pt,
     qcPa: env.qc,
     qcHatPa: qcHat,
-    pitotBlocked: inletBlocked(state) || drainBlocked(state),
+    pitotBlocked: pMode !== "normal",
+    pitotInletBlocked: pMode === "bleeding",
+    pitotDrainBlocked: pMode === "frozen",
     staticBlocked: faults.staticBlocked && !controls.altStatic,
     altStaticActive: controls.altStatic,
-    icingActive: icingEffective(state, env) && system.iceS > 0,
+    icingActive: system.iceS > 0,
     iceS: system.iceS,
     why: {
       asi: "",
