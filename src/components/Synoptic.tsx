@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type * as React from "react";
 import type { Action, FaultId, Readings, State } from "../sim/types.ts";
 
@@ -150,6 +151,20 @@ export function Synoptic({
   selectedFault = null,
 }: SynopticProps): React.JSX.Element {
   const heatOn = state.controls.pitotHeat && !state.faults.pitotHeatFail;
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollable, setScrollable] = useState(false);
+
+  // Şema kutusu yatay kaydırılabiliyorsa ipucu gösterilir; masaüstünde görünmez.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = (): void =>
+      setScrollable(el.scrollWidth > el.clientWidth + 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const pitotColor = readings.pitotBlocked ? C.red : C.cyan;
   const altStaticOpen = state.controls.altStatic;
   const leakActive = state.faults.staticLeakCabin && !altStaticOpen;
@@ -294,7 +309,11 @@ export function Synoptic({
         ))}
       </div>
 
-      <div style={{ overflowX: "auto", minWidth: 0 }}>
+      <div
+        style={{ overflowX: "auto", minWidth: 0 }}
+        ref={scrollRef}
+        className="synoptic-scroll"
+      >
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           role="img"
@@ -789,6 +808,12 @@ export function Synoptic({
           </text>
         </svg>
       </div>
+
+      {scrollable && (
+        <div className="synoptic-scroll-hint" aria-hidden="true">
+          ← kaydır →
+        </div>
+      )}
 
       <div
         style={{

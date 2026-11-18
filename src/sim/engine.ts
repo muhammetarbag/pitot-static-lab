@@ -85,14 +85,19 @@ export function isaPressurePa(
   return p11 * Math.exp((-G_ACCEL * (altM - TROPOPAUSE_M)) / (R_AIR * t));
 }
 
-/** ISA'nın iki katmanlı tersi: basınç irtifası (STD) veya altimetre (QNH). */
+/**
+ * ISA'nın iki katmanlı tersi: basınç irtifası (STD) veya altimetre (QNH).
+ * Tropopoz basıncı referansa göre ölçeklenir, böylece iki kol `p11_ref`'te süreklidir.
+ */
 export function pressureAltitudeFt(pPa: number, refPa = P0_PA): number {
   const p = Math.max(pPa, 1);
+  const p11Ref =
+    refPa * Math.pow((T0_K - LAPSE_K_PER_M * TROPOPAUSE_M) / T0_K, ISA_EXP);
   const hM =
-    p >= P11_PA
+    p >= p11Ref
       ? (T0_K / LAPSE_K_PER_M) * (1 - Math.pow(p / refPa, 1 / ISA_EXP))
       : TROPOPAUSE_M -
-        ((R_AIR * STRAT_TEMP_K) / G_ACCEL) * Math.log(p / P11_PA);
+        ((R_AIR * STRAT_TEMP_K) / G_ACCEL) * Math.log(p / p11Ref);
   return hM / FT_M;
 }
 

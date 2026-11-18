@@ -202,8 +202,9 @@ export default function App() {
             <span>ATA 34 · EĞİTİM AMAÇLI SİMÜLASYON</span>
           </div>
           <p>
-            Basınç irtifası ISA troposferine göre hesaplanır. Değerler eğitim
-            amaçlıdır; gerçek uçuş planlamasında kullanılmaz.
+            Basınç irtifası ve altimetre iki katmanlı ISA'ya (troposfer + 11–20
+            km stratosfer) göre hesaplanır; altimetre QNH referanslıdır.
+            Değerler eğitim amaçlıdır; gerçek uçuş planlamasında kullanılmaz.
           </p>
         </footer>
       </main>

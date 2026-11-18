@@ -9,9 +9,9 @@ okumayı verir. Aşağıdaki her sayı bu worktree'de yapılan gerçek koşular�
 
 | Komut | Sonuç |
 | --- | --- |
-| `npm test` | 71 test, 71 geçti, 0 hata (`tests/model.test.ts` 47, `tests/content.test.ts` 24) |
+| `npm test` | 73 test, 73 geçti, 0 hata (`tests/model.test.ts` 49, `tests/content.test.ts` 24) |
 | `npm run format:check` | Hatasız — "All matched files use Prettier code style!" |
-| `npm run build` | Hatasız — `tsc --noEmit` temiz, `vite build` 497 ms'de tamamlandı (çıkış 0) |
+| `npm run build` | Hatasız — `tsc --noEmit` temiz, `vite build` 436 ms'de tamamlandı (çıkış 0) |
 | `tests/browser_check.py` | 36 denetim geçti, konsol/page hatası yok (çıkış 0) |
 
 Tarayıcı testi `npm run build && npm run preview -- --strictPort` (port 3034) üzerinde gerçek
@@ -61,9 +61,13 @@ Basınç irtifası ve altimetre, ISA'nın iki katmanlı tersi (`ref` basınç ir
 altimetrede QNH):
 
 ```
-h = (288.15/L)·(1 − (p/ref)^(1/5.25588))                       m   (troposfer)
-h = 11 000 − (R·216.65/g)·ln(p/p11_ISA)                        m   (p < p11_ISA)
+h = (288.15/L)·(1 − (p/ref)^(1/5.25588))                       m   (p ≥ p11_ref, troposfer)
+h = 11 000 − (R·216.65/g)·ln(p/p11_ref)                        m   (p < p11_ref, stratosfer)
+p11_ref = ref·((288.15 − L·11 000)/288.15)^5.25588             Pa
 ```
+
+`p11_ref`, referans basıncın 11 000 m'deki karşılığıdır; iki kol bu basınçta süreklidir. Basınç
+irtifasında `ref = 101 325 Pa` ve `p11_ref = p11_ISA` olduğu için davranış eskisiyle birebir aynıdır.
 
 Ses altı sıkıştırılabilir dinamik basınç ve tersi:
 
@@ -163,15 +167,18 @@ sapma yoktur; her satır en az bir testte doğrulanır.
 
 ## 6. Kabuller ve sapmalar
 
-1. **`pitotInletBlocked` 10. saniyede IAS 50.8 kt.** Değer, hat dinamiğinin tam üstel çözümünden
-   (`p_pl = ps + (p_pl0 − ps)·e^(−t/τ)`) gelir ve `advance` adım boyundan bağımsızdır. SPEC
-   "10 s'de ≈ 40–50 kt" der; testler ve tarayıcı denetimi 45–55 kt bandını kullanır. Fark, SPEC
-   aralığının üst ucunun 0.8 kt aşılmasıdır; model değiştirilmedi, bant testlere yansıtıldı.
-2. **Altimetrenin stratosfer kolu yalnızca `P11_ISA` referansını kullanır.** SPEC `p < p11_ISA`
-   için `h = 11 000 − (R·216.65/g)·ln(p/p11_ISA)` yazar; motor bunu harfiyen uygular ve bu kolda
-   QNH'yi kullanmaz. Sonuç: QNH ≠ 1013.25 iken 36 089 ft dolayında gösterimde bir süreksizlik olur
-   (QNH 1003 ile troposfer kolu 35 877 ft, stratosfer kolu 36 090 ft verir). Bilinen sınırlamadır;
-   pratikte bu irtifada STD kullanılır.
+1. **`pitotInletBlocked` 10. saniyede IAS 50.8 kt — SPEC'e uygun.** Değer, hat dinamiğinin tam
+   üstel çözümünden (`p_pl = ps + (p_pl0 − ps)·e^(−t/τ)`) gelir ve `advance` adım boyundan
+   bağımsızdır. SPEC v2 bu satırı "10 s'de ≈ 51 kt (45–55)" olarak verir; model, testler ve
+   tarayıcı denetimi aynı bandı kullanır. Sapma yoktur.
+2. **Altimetre stratosferde QNH'yi kullanır (giderildi).** Önceden stratosfer kolu her zaman
+   `p11_ISA` referansını kullanıyordu; QNH ≠ 1013.25 iken 36 089 ft dolayında sıçrama oluyordu
+   (QNH 1003 ile troposfer kolu 35 877 ft, stratosfer kolu 36 090 ft). Artık `p11_ref`
+   referanstan türetilir ve iki kol süreklidir. QNH 1003, ISA ortamında 35 800–36 400 ft taraması
+   (100 ft adım): 35 587.7 → 35 687.9 → 35 788.1 → 35 888.3 → 35 988.4 → 36 088.5 → 36 188.5 ft;
+   ardışık farklar 100.19, 100.19, 100.19, 100.14, 100.05, 100.00 ft (test bandı 70–130 ft).
+   `ref = 101325` ve QNH 1013.25'te sonuç eski formülle 1e-6 ft içinde aynıdır; iki test bunu
+   doğrular ve yeni test eski formülle 36 100 ft'te 311.92 ft'lik sıçramayla kırılır.
 3. **Altimetre tek ibreli.** Kollsman penceresi QNH'yi gösterir; gerçek uçaktaki çok ibreli/ drum
    okuma modellenmez. SPEC bunu kabul edilen sadeleştirme olarak sayar.
 4. **CAS = IAS.** Konum hatası modellenmez; ASI'nin okuduğu değer doğrudan CAS kabul edilir.
@@ -189,9 +196,14 @@ sapma yoktur; her satır en az bir testte doğrulanır.
 10. **`staticLeakCabin` ile alternatif statik farklı katsayı kullanır** (0.02 ve 0.01·qc) ve zıt
     yönde sapar; alternatif statik seçimi `staticBlocked` arızasını geçersiz kılar, kaçak arızası
     ise seçimden bağımsız etkindir.
-11. **390 px'te şema kendi kutusunda yatay kayar.** Şema SVG'si 760 birim genişliğinde sabit
-    ölçekle çizilir (`minWidth: 760`); `.synoptic-section` içindeki `overflowX: auto` kabı sayesinde
-    sayfa yatay taşmaz ama şema kendi kutusunda kaydırılır. SPEC bunu açıkça ister.
+11. **390 px'te şema kendi kutusunda yatay kayar ve bunu bir ipucu gösterir.** Şema SVG'si 760
+    birim genişliğinde sabit ölçekle çizilir (`minWidth: 760`); `.synoptic-section` içindeki
+    `overflowX: auto` kabı sayesinde sayfa yatay taşmaz ama şema kendi kutusunda kaydırılır.
+    `Synoptic.tsx` kabı `ResizeObserver` ile izler; `scrollWidth > clientWidth` iken şemanın
+    altında "← kaydır →" etiketi (`synoptic-scroll-hint`) görünür, taşma yoksa hiç basılmaz.
+    Ölçüm: 390 px'te `scrollWidth 760 / clientWidth 364`, ipucu görünür ve SVG yazılarıyla
+    çakışmıyor (ipucu SVG'nin 6 px altında); 1440 px'te `scrollWidth = clientWidth = 1006`,
+    ipucu yok. Her iki genişlikte `document.scrollWidth ≤ innerWidth`.
 12. **`advance` iç adımı 0.5 s.** Büyük `dt` değerleri bölünür; VSI kapileri ve pitot boşalması için
     yeterli çözünürlüktür, adım boyuna duyarlılık testte 1e-6 ft toleransıyla sınanır.
 

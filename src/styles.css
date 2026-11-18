@@ -589,6 +589,13 @@
       transform: none;
     }
   }
+  .synoptic-scroll-hint {
+    margin-top: 6px;
+    text-align: center;
+    font: 10px var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
 }
 @layer responsive {
   footer {

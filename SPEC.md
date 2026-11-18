@@ -29,9 +29,10 @@ durumu") ve ISA sapması `ΔT` (°C, varsayılan 0). `T0' = 288.15 + ΔT`, `L = 
 - Troposfer (h ≤ 11 000 m, h gerçek irtifa): `T = T0' − L·h`, `p = P_msl·((T0' − L·h)/T0')^n`.
 - Stratosfer alt katmanı (11 000 < h ≤ 20 000 m): `T = 216.65 + ΔT`,
   `p = p11·exp(−g·(h − 11 000)/(R·T))`; `p11`, troposfer formülünün 11 000 m'deki değeri.
-- Basınç irtifası (ADC, STD) ve altimetre: ISA'nın iki katmanlı tersi. Troposferde
-  `h = (288.15/L)·(1 − (p/ref)^(1/n))`; `p < p11_ISA` iken `h = 11 000 − (R·216.65/g)·ln(p/p11_ISA)`.
-  `ref` basınç irtifasında 101325 Pa, altimetrede ayarlanan QNH (STD seçiliyse 1013.25 hPa).
+- Basınç irtifası (ADC, STD) ve altimetre: ISA'nın iki katmanlı tersi. Referans basınç `ref` için
+  `p11_ref = ref·((288.15 − L·11 000)/288.15)^n`; `p ≥ p11_ref` iken `h = (288.15/L)·(1 − (p/ref)^(1/n))`,
+  `p < p11_ref` iken `h = 11 000 − (R·216.65/g)·ln(p/p11_ref)`. İki kol `p11_ref`'te süreklidir.
+  `ref` basınç irtifasında 101325 Pa, altimetrede ayarlanan QNH'dir (STD seçiliyse 1013.25 hPa).
 - Referanslar (ΔT = 0, P_msl = 1013.25): deniz seviyesi 1013.25 hPa / 15 °C; 10 000 ft ≈ 696.8 hPa /
   −4.8 °C; 36 089 ft ≈ 226.3 hPa / −56.5 °C; 40 000 ft ≈ 187.5 hPa; 45 000 ft ≈ 147.5 hPa / −56.5 °C.
 - Altimetre hataları (gerçek irtifa 10 000 ft, testte ±15 ft): ΔT = −20 → altimetre ≈ 10 746 ft;
@@ -62,7 +63,7 @@ Kabin basıncı `p_cabin`, kabin irtifasındaki ortam basıncıdır; kabin irtif
 | Durum | Pitot hattı `p_pl` | Statik hat `p_sl` | Beklenen belirti (testlenen sayılar) |
 | --- | --- | --- | --- |
 | Normal | `pt` | `ps` | IAS = CAS, altimetre = irtifa (doğru QNH), VSI ≈ gerçek |
-| `pitotInletBlocked` (giriş tıkalı, drenaj açık) | `ps`'ye doğru boşalır (τ = 3 s) | `ps` | FL350'de IAS 10 s'de ≈ 40–50 kt, 20 s'de < 10 kt, 30 s'de ≈ 0; altimetre ve VSI normal |
+| `pitotInletBlocked` (giriş tıkalı, drenaj açık) | `ps`'ye doğru boşalır (τ = 3 s) | `ps` | FL350'de IAS 10 s'de ≈ 51 kt (45–55), 20 s'de < 10 kt, 30 s'de ≈ 0; altimetre ve VSI normal |
 | `pitotInletDrainBlocked` (giriş VE drenaj tıkalı) | donar (arıza anındaki değer) | `ps` | ASI altimetre gibi: tırmanışta IAS artar, alçalmada azalır |
 | `staticBlocked` | `pt` | donar | Altimetre donar, VSI 0'a iner; tırmanışta IAS düşük, alçalmada yüksek |
 | `staticLeakCabin` (basınçlı kabine sızıntı) | `pt` | `ps + 0.02·(p_cabin − ps)` | Altimetre ve IAS düşük okur: FL350/264 kt'ta ALT ≈ −890 ft, IAS ≈ 252.6 kt; sızıntı anında VSI kısa bir alçalma gösterir |
