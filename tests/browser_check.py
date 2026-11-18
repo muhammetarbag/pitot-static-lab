@@ -221,7 +221,7 @@ def scenario_pitot_inlet_blocked(page: Page, report: Report) -> None:
     with check(
         report,
         "F1.1",
-        "pitotInletBlocked: 10 s'de IAS 45–55 kt (SPEC 40–50), ALT/VSI normal",
+        "pitotInletBlocked: 10 s'de IAS 45–55 kt (SPEC ≈ 51), ALT/VSI normal",
     ):
         reset_lab(page)
         set_fault(page, "pitotInletBlocked", True)

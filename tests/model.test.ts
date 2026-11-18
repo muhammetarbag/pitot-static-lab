@@ -130,6 +130,44 @@ test("Basınç irtifası iki katmanlı ters: troposfer ve stratosfer gidiş-dön
   }
 });
 
+test("Altimetre QNH 1003 ile stratosferde sürekli: 35 800–36 400 ft tekdüze artar", () => {
+  const qnhPa = 1003 * 100;
+  let prev = pressureAltitudeFt(isaPressurePa(35800 * FT_M), qnhPa);
+  for (let ft = 35900; ft <= 36400; ft += 100) {
+    const alt = pressureAltitudeFt(isaPressurePa(ft * FT_M), qnhPa);
+    const step = alt - prev;
+    assert.ok(step > 0, `${ft} ft: altimetre artmalı (${step} ft)`);
+    assert.ok(
+      step >= 70 && step <= 130,
+      `${ft} ft: ardışık fark 70–130 ft olmalı, gelen ${step.toFixed(2)} ft`,
+    );
+    prev = alt;
+  }
+});
+
+test("QNH 1013.25 ve STD'de stratosfer taraması eski formülle birebir aynı", () => {
+  // Eski motor: stratosfer kolu her zaman ISA P11 referansını kullanıyordu.
+  const oldAltitudeFt = (pPa: number, refPa = P0_PA): number => {
+    const p = Math.max(pPa, 1);
+    const p11 = 101325 * Math.pow(216.65 / 288.15, 5.25588);
+    const hM =
+      p >= p11
+        ? (288.15 / 0.0065) * (1 - Math.pow(p / refPa, 1 / 5.25588))
+        : 11000 - ((287.053 * 216.65) / 9.80665) * Math.log(p / p11);
+    return hM / 0.3048;
+  };
+  for (let ft = 35800; ft <= 36400; ft += 100) {
+    const p = isaPressurePa(ft * FT_M);
+    near(
+      pressureAltitudeFt(p, 1013.25 * 100),
+      oldAltitudeFt(p, 1013.25 * 100),
+      1e-6,
+      `${ft} ft QNH 1013.25`,
+    );
+    near(pressureAltitudeFt(p), oldAltitudeFt(p), 1e-6, `${ft} ft STD`);
+  }
+});
+
 test("ΔT irtifa-basınç ilişkisini SPEC formülüne göre değiştirir", () => {
   const h = 5000 * FT_M;
   near(isaTemperatureK(h, 10) - isaTemperatureK(h), 10, 1e-9, "ΔT");
