@@ -275,7 +275,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
       },
       {
         metin: (r) =>
-          `IAS ${trSayi(r.iasKt, 1)} kt'e indi; altimetre ${trSayi(r.altFt)} ft, VSI ${trSayi(r.vsiFpm)} ft/min. ADC'nin SAT_adc değeri ${trSayi(r.satAdcC, 1)} °C'ye çıktı.`,
+          `IAS ${trSayi(r.iasKt, 1)} kt'a indi; altimetre ${trSayi(r.altFt)} ft, VSI ${trSayi(r.vsiFpm)} ft/min. ADC'nin SAT_adc değeri ${trSayi(r.satAdcC, 1)} °C'ye çıktı.`,
         ilerletS: 10,
       },
       {
@@ -284,7 +284,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
       },
       {
         metin: (r) =>
-          `IAS ${trSayi(r.iasKt, 1)} kt'e oturdu; TAT ${trSayi(r.tatC, 1)} °C doğru, ADC'nin SAT_adc değeri ${trSayi(r.satAdcC, 1)} °C ile TAT'a eşitlendi.`,
+          `IAS ${trSayi(r.iasKt, 1)} kt'a oturdu; TAT ${trSayi(r.tatC, 1)} °C doğru, ADC'nin SAT_adc değeri ${trSayi(r.satAdcC, 1)} °C ile TAT'a eşitlendi.`,
         ilerletS: 10,
       },
     ],
@@ -315,7 +315,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
       { adim: 4, alan: "tatC", etiket: "TAT", basamak: 1, birim: "°C" },
     ],
     neden: (r) =>
-      `Pitot girişi kapalı ama drenaj açık olduğu için hat basıncı statik basınca doğru boşalıyor (τ = ${TAU_PITOT_S} s); IAS ${trSayi(r[4].iasKt, 1)} kt'e iniyor. Statik hat etkilenmediği için altimetre ${trSayi(r[4].altFt)} ft'te ve VSI ${trSayi(r[4].vsiFpm)} ft/min'de kalıyor. ADC Mach'ı düştüğü için SAT_adc TAT'a yaklaşıyor; TAT sondası gerçek toplam sıcaklığı, ${trSayi(r[4].tatC, 1)} °C, ölçmeye devam ediyor.`,
+      `Pitot girişi kapalı ama drenaj açık olduğu için hat basıncı statik basınca doğru boşalıyor (τ = ${TAU_PITOT_S} s); IAS ${trSayi(r[4].iasKt, 1)} kt'a iniyor. Statik hat etkilenmediği için altimetre ${trSayi(r[4].altFt)} ft'te ve VSI ${trSayi(r[4].vsiFpm)} ft/min'de kalıyor. ADC Mach'ı düştüğü için SAT_adc TAT'a yaklaşıyor; TAT sondası gerçek toplam sıcaklığı, ${trSayi(r[4].tatC, 1)} °C, ölçmeye devam ediyor.`,
     tamamlandiMi: (state, readings) =>
       state.faults.pitotInletBlocked &&
       !state.faults.pitotInletDrainBlocked &&
@@ -357,7 +357,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
       { adim: 2, alan: "altFt", etiket: "altimetre", birim: "ft" },
     ],
     neden: (r) =>
-      `Her iki delik de kapalı olduğu için pitot hattındaki basınç arıza anındaki değerde donar; statik hat tırmanışta düşer. Fark büyüdükçe IAS ${trSayi(r[2].iasKt, 1)} kt'e çıkar, oysa gerçek CAS ${trSayi(r[2].trueCasKt)} kt'tir: gösterge irtifa değişimini hız gibi okur. Alçalmada aynı arıza IAS'ı düşürür.`,
+      `Her iki delik de kapalı olduğu için pitot hattındaki basınç arıza anındaki değerde donar; statik hat tırmanışta düşer. Fark büyüdükçe IAS ${trSayi(r[2].iasKt, 1)} kt'a çıkar, oysa gerçek CAS ${trSayi(r[2].trueCasKt)} kt'tır: gösterge irtifa değişimini hız gibi okur. Alçalmada aynı arıza IAS'ı düşürür.`,
     tamamlandiMi: (state, readings) =>
       state.faults.pitotInletDrainBlocked &&
       readings.trueVsFpm > 1000 &&
@@ -556,12 +556,12 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
         ilerletS: 50,
       },
       {
-        metin: (r) => `IAS ${trSayi(r.iasKt, 1)} kt'e indi.`,
+        metin: (r) => `IAS ${trSayi(r.iasKt, 1)} kt'a indi.`,
         ilerletS: 5,
       },
       {
         metin: (r) =>
-          `Buz ${trSayi(r.iceS)} s'de drenajı da tıkadı: hat dondu, IAS ${trSayi(r.iasKt, 1)} kt'te sabit.`,
+          `Buz ${trSayi(r.iceS)} s'de drenajı da tıkadı: hat dondu, IAS ${trSayi(r.iasKt, 1)} kt'ta sabit.`,
         ilerletS: 35,
       },
       {
@@ -626,7 +626,7 @@ const SENARYO_TANIMLARI: SenaryoTanim[] = [
       },
     ],
     neden: (r) =>
-      `Isıtma çalışmadığı için buz önce girişi tıkadı (${ICE_INLET_S} s); drenaj açık kaldığından hat statik basınca boşaldı ve IAS ${trSayi(r[3].iasKt, 1)} kt'e indi. Buz ${ICE_DRAIN_S} s'de drenajı da tıkayınca hat basıncı dondu ve IAS ${trSayi(r[5].iasKt, 1)} kt'te sabitlendi. Isıtma devreye girince birikim ${ICE_THAW_S} s içinde eridi ve IAS ${trSayi(r[8].iasKt, 1)} kt'e döndü.`,
+      `Isıtma çalışmadığı için buz önce girişi tıkadı (${ICE_INLET_S} s); drenaj açık kaldığından hat statik basınca boşaldı ve IAS ${trSayi(r[3].iasKt, 1)} kt'a indi. Buz ${ICE_DRAIN_S} s'de drenajı da tıkayınca hat basıncı dondu ve IAS ${trSayi(r[5].iasKt, 1)} kt'ta sabitlendi. Isıtma devreye girince birikim ${ICE_THAW_S} s içinde eridi ve IAS ${trSayi(r[8].iasKt, 1)} kt'a döndü.`,
     tamamlandiMi: (state, readings) =>
       state.controls.icing &&
       state.controls.pitotHeat &&

@@ -90,7 +90,7 @@ export const PROFILES: FlightProfile[] = [
     id: "seyir",
     ad: "Seyir · FL350",
     title: "Cruise · FL350",
-    aciklama: "FL350'te düz uçuş, 264 kt CAS (ISA'da M ≈ 0.78).",
+    aciklama: "FL350'de düz uçuş, 264 kt CAS (ISA'da M ≈ 0.78).",
     description: "Level flight at FL350, 264 kt CAS (M ≈ 0.78 in ISA).",
     startAltFt: 35000,
     targetAltFt: 35000,
@@ -103,7 +103,7 @@ export const PROFILES: FlightProfile[] = [
     id: "alcalma",
     ad: "Alçalma",
     title: "Descent",
-    aciklama: "FL350'ten 5 000 ft'e alçalma, 264 kt'ten 250 kt CAS.",
+    aciklama: "FL350'den 5 000 ft'e alçalma, 264 kt'tan 250 kt CAS.",
     description:
       "Descent from FL350 to 5,000 ft, decelerating from 264 to 250 kt CAS.",
     startAltFt: 35000,
